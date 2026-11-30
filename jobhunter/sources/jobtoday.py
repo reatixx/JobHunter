@@ -29,7 +29,9 @@ class JobTodaySource(Source):
             r = self.session.get(url, params={"page": page} if page > 1 else None, timeout=30)
             if r.status_code == 404:
                 raise SourceError(tr("Job Today doesn't know the city «{0}» (try Madrid, Barcelona, Valencia…)", location))
-            r.raise_for_status()
+            # 410 Gone = a thin results page hidden from search engines; the jobs are still in __NEXT_DATA__
+            if r.status_code != 410:
+                r.raise_for_status()
             m = re.search(r'<script id="__NEXT_DATA__"[^>]*>(.*?)</script>', r.text, re.S)
             if not m:
                 raise SourceError(tr("Job Today changed its page structure — the parser needs updating"))

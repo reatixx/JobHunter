@@ -55,25 +55,29 @@ class LinkedInSource(Source):
 
         for j in jobs:
             try:
-                r = self.session.get(DETAIL.format(id=j.external_id), timeout=30)
-                if r.status_code in (429, 999):  # one retry after a pause
-                    self.polite_pause(8, 12)
-                    r = self.session.get(DETAIL.format(id=j.external_id), timeout=30)
-                self._check(r)
-                soup = BeautifulSoup(r.text, "html.parser")
-                desc = soup.select_one("div.description__text, div.show-more-less-html__markup")
-                criteria = [
-                    f"{h.get_text(strip=True)}: {v.get_text(strip=True)}"
-                    for h, v in zip(soup.select("h3.description__job-criteria-subheader"),
-                                    soup.select("span.description__job-criteria-text"))
-                ]
-                j.description = "\n".join(criteria) + "\n\n" + html_to_text(str(desc) if desc else "")
+                j.description = self.fetch_description(j.external_id)
             except SourceError:
-                break  # hit the rate limit — the rest stay without a description
+                break  # hit the rate limit — the rest stay without a description (filled in before scoring)
             except Exception:
                 pass
             self.polite_pause(1.0, 2.5)
         return jobs
+
+    def fetch_description(self, job_id: str) -> str:
+        """Full job text from the guest job page. Raises SourceError on rate limiting."""
+        r = self.session.get(DETAIL.format(id=job_id), timeout=30)
+        if r.status_code in (429, 999):  # one retry after a pause
+            self.polite_pause(8, 12)
+            r = self.session.get(DETAIL.format(id=job_id), timeout=30)
+        self._check(r)
+        soup = BeautifulSoup(r.text, "html.parser")
+        desc = soup.select_one("div.description__text, div.show-more-less-html__markup")
+        criteria = [
+            f"{h.get_text(strip=True)}: {v.get_text(strip=True)}"
+            for h, v in zip(soup.select("h3.description__job-criteria-subheader"),
+                            soup.select("span.description__job-criteria-text"))
+        ]
+        return ("\n".join(criteria) + "\n\n" + html_to_text(str(desc) if desc else "")).strip()
 
     def _parse_card(self, c) -> Job | None:
         m = re.search(r"jobPosting:(\d+)", c.get("data-entity-urn", ""))

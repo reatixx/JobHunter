@@ -185,15 +185,19 @@ _BASQUE_OPTIONAL = re.compile(r"valor|balora|deseable|plus|preferib|se tendr[aá
                               r"no (?:es )?(?:imprescindible|obligatori)|opcional|aprender", re.I)
 
 
-def basque_required(text: str) -> str:
-    for m in _BASQUE.finditer(text):
-        # the sentence (or list item) that mentions Basque
+def _language_required(text: str, pattern: re.Pattern) -> str:
+    """First mention of the language whose sentence (or list item) doesn't call it optional."""
+    for m in pattern.finditer(text):
         start = max(text.rfind(c, 0, m.start()) for c in ".\n•;") + 1
         ends = [i for i in (text.find(c, m.end()) for c in ".\n•;") if i != -1]
         sent = text[start:min(ends) if ends else len(text)]
         if not _BASQUE_OPTIONAL.search(sent):
             return m.group(0)
     return ""
+
+
+def basque_required(text: str) -> str:
+    return _language_required(text, _BASQUE)
 
 
 # mandatory Catalan (auto_skip_catalan); same "valorable" logic as Basque
@@ -201,13 +205,17 @@ _CATALAN = re.compile(r"catal[aá]n|catal[aà]|catalan|каталанск\w*", r
 
 
 def catalan_required(text: str) -> str:
-    for m in _CATALAN.finditer(text):
-        start = max(text.rfind(c, 0, m.start()) for c in ".\n•;") + 1
-        ends = [i for i in (text.find(c, m.end()) for c in ".\n•;") if i != -1]
-        sent = text[start:min(ends) if ends else len(text)]
-        if not _BASQUE_OPTIONAL.search(sent):
-            return m.group(0)
-    return ""
+    return _language_required(text, _CATALAN)
+
+
+# mandatory Galician (auto_skip_galician). «Gallego» is also a surname: «Gallego Pérez» (capitalised word
+# after it) and «Sr./Sra. Gallego» are skipped
+_GALICIAN = re.compile(r"(?<!Sr\. )(?<!Sra\. )\b(?:gallego|galego|galician)\b(?!\s+(?-i:[A-ZÁÉÍÓÚ]))|галисийск\w*",
+                       re.I)
+
+
+def galician_required(text: str) -> str:
+    return _language_required(text, _GALICIAN)
 
 
 # Language named in the title is a hard requirement: "Helpdesk (catalán e inglés)", "Soporte con inglés",
@@ -228,6 +236,8 @@ def filter_reason(job: dict, settings: dict) -> str:
         return tr("Basque required («{0}»)", m)
     if settings.get("auto_skip_catalan", True) and (m := catalan_required(text)):
         return tr("Catalan required («{0}»)", m)
+    if settings.get("auto_skip_galician", True) and (m := galician_required(text)):
+        return tr("Galician required («{0}»)", m)
     if settings.get("auto_skip_english_required") and (m := _TITLE_ENGLISH.search(job.get("title") or "")) \
             and not _RUSSIAN.search(job.get("title") or ""):  # "Support with Russian and English" stays
         return tr("English named in the title («{0}»)", m.group(0))
@@ -320,21 +330,61 @@ def step_hide_senior(settings: dict) -> int:
     return hidden
 
 
+_ollama_proc: subprocess.Popen | None = None  # set if this run started Ollama itself
+
+
+def stop_own_ollama() -> None:
+    """Stop Ollama if this run started it: it should not stay in the background."""
+    if _ollama_proc and _ollama_proc.poll() is None:
+        log.info("Stopping Ollama started by this run")
+        subprocess.run(["taskkill", "/PID", str(_ollama_proc.pid), "/T", "/F"], capture_output=True,
+                       creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0))
+
+
 def ensure_ollama(settings: dict) -> bool:
+    global _ollama_proc
     ok, msg = ollama_status(settings)
     if ok:
         return True
     if msg == tr("Ollama is not responding") and shutil.which("ollama"):
         log.info("Ollama is not running — starting it")
-        flags = getattr(subprocess, "DETACHED_PROCESS", 0) | getattr(subprocess, "CREATE_NO_WINDOW", 0)
-        subprocess.Popen(["ollama", "serve"], creationflags=flags,
-                         stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+        _ollama_proc = subprocess.Popen(["ollama", "serve"],
+                                        creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0),
+                                        stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
         for _ in range(30):
             time.sleep(2)
             ok, msg = ollama_status(settings)
             if ok:
                 return True
     log.error("Job scoring skipped: %s", msg)
+    return False
+
+
+_MIN_DESCRIPTION = 80  # shorter = only a title; scoring that is guesswork
+
+
+def _ensure_description(job: dict, settings: dict) -> bool:
+    """A LinkedIn job without a description (rate limit during search) is not scored on its title alone:
+    fetch the text now and rerun the filters on it. If it still can't be fetched, skip the job until
+    the next run. Returns True if the job can be scored."""
+    if len((job.get("description") or "").strip()) >= _MIN_DESCRIPTION or job.get("source") != "linkedin":
+        return True  # other sources: short texts are normal there (Telegram posts), score as before
+    if job.get("external_id"):
+        from .sources.linkedin import LinkedInSource
+        try:
+            desc = LinkedInSource(settings).fetch_description(job["external_id"])
+        except Exception as e:
+            log.info("No description yet, scoring later: %s — %s (%s)", job["title"], job["company"], e)
+            return False
+        if len(desc) >= _MIN_DESCRIPTION:
+            job["description"] = desc
+            db.update_job(job["id"], description=desc)
+            if why := filter_reason(job, settings):
+                db.update_job(job["id"], status="hidden", filtered=why)
+                log.info("Filtered out: %s — %s (%s)", job["title"], job["company"], why)
+                return False
+            return True
+    log.info("No description, scoring later: %s — %s", job["title"], job["company"])
     return False
 
 
@@ -347,6 +397,8 @@ def step_analyze(settings: dict, resume_text: str, profile: dict | None) -> int:
         return 0
     analyst, done = JobAnalyst(settings), 0
     for job in pending:
+        if not _ensure_description(job, settings):
+            continue
         try:
             a = analyst.run(job, profile, facts.source_text(resume_text))
             db.update_job(job["id"], analysis=a, score=a["match_score"])
@@ -538,9 +590,12 @@ def main() -> None:
     if not _acquire_lock():
         log.warning("Autopilot is already running — this run is skipped")
         return
+    from . import llm
+    llm.PAUSE_FOR_GAMES = True
     try:
         run(args.skip_search, args.max_prepare)
     finally:
+        stop_own_ollama()
         LOCK_PATH.unlink(missing_ok=True)
 
 
