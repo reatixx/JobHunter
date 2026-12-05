@@ -1,4 +1,4 @@
-import type { Api, Job, JobFilters, JobSummary, Page, Settings, Stats } from './types'
+import type { Api, Job, JobFilters, JobSummary, Page, Profile, Question, Settings, Stats } from './types'
 
 async function request<T>(path: string, init?: RequestInit): Promise<T> {
   const res = await fetch(`/api${path}`, {
@@ -37,4 +37,10 @@ export const httpApi: Api = {
   async runAutopilot() {
     await request('/run', { method: 'POST' })
   },
+  profile: () => request<Profile>('/profile'),
+  async saveFacts(text) {
+    await request('/profile/facts', { method: 'PUT', body: JSON.stringify({ text }) })
+  },
+  answerQuestion: (id, body) => request<Question>(`/questions/${id}`, { method: 'POST', body: JSON.stringify(body) }),
+  trackResumeUrl: (track) => `/api/resumes/${track}.pdf`,
 }

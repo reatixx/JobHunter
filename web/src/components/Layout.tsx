@@ -9,6 +9,7 @@ const NAV = [
   { to: '/', key: 'dashboard', icon: '◧' },
   { to: '/jobs', key: 'jobs', icon: '☰' },
   { to: '/applications', key: 'applications', icon: '✉' },
+  { to: '/profile', key: 'profile', icon: '◉' },
   { to: '/settings', key: 'settings', icon: '⚙' },
 ] as const
 

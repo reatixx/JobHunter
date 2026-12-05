@@ -177,6 +177,74 @@ def put_settings(changes: dict) -> dict:
     return get_settings()
 
 
+# --- profile: fact base, the agents' questions, master resumes --------------------------
+def _track_info(track: str) -> dict:
+    info = facts.TRACKS[track]
+    built = db.kv_get(f"master_{track}") or {}
+    pdf = Path(built["pdf"]) if built.get("pdf") else None
+    has_pdf = bool(pdf and pdf.exists())
+    return {
+        "id": track,
+        "name": info["name"],
+        "roles": info["roles"],
+        "has_pdf": has_pdf,
+        "built_at": datetime.fromtimestamp(pdf.stat().st_mtime).isoformat(timespec="seconds") if has_pdf else None,
+        "lang": built.get("lang"),
+        "headline": (built.get("resume") or {}).get("headline"),
+        "summary": (built.get("resume") or {}).get("summary"),
+        "keywords": built.get("keywords_used") or [],
+        "changes": built.get("changes_made") or [],
+    }
+
+
+@app.get("/api/profile")
+def get_profile() -> dict:
+    order = {"open": 0, "answered": 1, "skipped": 2}
+    questions = sorted(facts.get_qa(), key=lambda q: (order.get(q["status"], 3), q.get("asked") or ""))
+    return {
+        "facts": facts.get_facts(),
+        "questions": [{k: q.get(k) for k in ("id", "q", "a", "status", "context", "asked")} for q in questions],
+        "tracks": [_track_info(t) for t in facts.TRACKS],
+    }
+
+
+class FactsBody(BaseModel):
+    text: str
+
+
+@app.put("/api/profile/facts")
+def put_facts(body: FactsBody) -> dict:
+    facts.set_facts(body.text)
+    return {"facts": facts.get_facts()}
+
+
+class AnswerBody(BaseModel):
+    answer: str | None = None
+    skip: bool = False
+
+
+@app.post("/api/questions/{qid}")
+def answer_question(qid: str, body: AnswerBody) -> dict:
+    if body.skip:
+        q = facts.skip(qid)
+    elif body.answer and body.answer.strip():
+        q = facts.answer(qid, body.answer)
+    else:
+        raise HTTPException(422, "answer or skip is required")
+    if not q:
+        raise HTTPException(404, "question not found")
+    return {k: q.get(k) for k in ("id", "q", "a", "status", "context", "asked")}
+
+
+@app.get("/api/resumes/{track}.pdf")
+def master_resume(track: str) -> FileResponse:
+    built = db.kv_get(f"master_{track}") if track in facts.TRACKS else None
+    pdf = Path(built["pdf"]) if built and built.get("pdf") else None
+    if not pdf or not pdf.exists():
+        raise HTTPException(404, "no resume built for this track")
+    return FileResponse(pdf, media_type="application/pdf", filename=pdf.name)
+
+
 # --- frontend ----------------------------------------------------------------------------
 _DIST = ROOT / "web" / "dist"
 if _DIST.exists():

@@ -4,6 +4,7 @@ import { Layout } from './components/Layout'
 import { Applications } from './pages/Applications'
 import { Dashboard } from './pages/Dashboard'
 import { Jobs } from './pages/Jobs'
+import { Profile } from './pages/Profile'
 import { Settings } from './pages/Settings'
 
 const queryClient = new QueryClient({
@@ -18,6 +19,7 @@ const router = createHashRouter([
       { path: '/', element: <Dashboard /> },
       { path: '/jobs', element: <Jobs /> },
       { path: '/applications', element: <Applications /> },
+      { path: '/profile', element: <Profile /> },
       { path: '/settings', element: <Settings /> },
     ],
   },

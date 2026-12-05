@@ -1,6 +1,7 @@
 import i18n from '../i18n'
 import { type DemoJob, type Lang, localize, makeJobs } from '../demo/data'
-import type { Api, EventKind, JobFilters, Settings, Stats } from './types'
+import { makeProfile } from '../demo/profile'
+import type { Api, EventKind, JobFilters, Question, Settings, Stats } from './types'
 import { EVENT_KINDS } from './types'
 
 /** In-memory backend for the public demo. Changes live in localStorage, so a visitor's clicks survive a reload. */
@@ -30,6 +31,8 @@ const DEFAULT_SETTINGS: Settings = {
 interface Saved {
   jobs: Record<number, { status: DemoJob['status']; letter: string | null; applied_at: string | null; events: DemoJob['events'] }>
   settings: Settings
+  facts?: string
+  answers?: Record<string, { a: string; status: Question['status'] }>
 }
 
 const jobs = makeJobs()
@@ -128,4 +131,18 @@ export const demoApi: Api = {
     return delay({ ...saved.settings })
   },
   runAutopilot: () => delay(undefined),
+  profile: () => delay(makeProfile(lang(), saved.facts ?? null, saved.answers ?? {})),
+  saveFacts(text) {
+    saved.facts = text
+    persist()
+    return delay(undefined)
+  },
+  answerQuestion(id, body) {
+    const status: Question['status'] = body.skip ? 'skipped' : 'answered'
+    saved.answers = { ...saved.answers, [id]: { a: body.answer?.trim() ?? '', status } }
+    persist()
+    const q = makeProfile(lang(), null, saved.answers).questions.find((x) => x.id === id)
+    return q ? delay(q) : Promise.reject(new Error('404 question not found'))
+  },
+  trackResumeUrl: () => null,
 }
