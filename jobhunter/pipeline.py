@@ -314,6 +314,65 @@ def step_filter(settings: dict, ids: list[str]) -> int:
     return hidden
 
 
+# Aggregators that put their own name in place of the employer: dedup by title+company can't see repeats.
+_AGGREGATORS = {"jobleads", "talent", "talent com", "jooble", "jobijoba", "jobtoday", "joinrs espana", "domestiko com"}
+_TITLE_STOP = {"a", "o", "de", "del", "al", "y", "e", "el", "la", "los", "las", "en", "con", "para", "por", "h",
+               "m", "f", "x", "as", "os", "puesto", "puestos", "vacante", "vacantes", "oferta"}
+_COMPANY_STOP = {"grupo", "group", "the", "sociedad", "spain", "espana", "iberia", "global", "digital", "solutions"}
+
+
+def _employer_word(company: str) -> str:
+    """The distinctive word of an employer's name («Grupo Sermicro» → «sermicro»), to look for in a text."""
+    return next((w for w in db._norm(company).split() if len(w) >= 4 and w not in _COMPANY_STOP), "")
+
+
+def _title_tokens(title: str) -> set[str]:
+    return {t for t in db._norm(title).split() if t not in _TITLE_STOP and not t.isdigit()}
+
+
+def duplicate_of(job: dict, others: list[dict]) -> dict | None:
+    """For a job posted by an aggregator, finds the same job already in the base under the real employer:
+    the same specific title (4+ meaningful words, ignoring gender endings and filler words), or a very
+    similar title plus the employer's name in the aggregator's text. Short titles like «Técnico de
+    soporte N1» are common to many employers, so they need the name."""
+    if db._norm(job.get("company") or "") not in _AGGREGATORS:
+        return None
+    mine = _title_tokens(job.get("title") or "")
+    if len(mine) < 2:
+        return None
+    text = db._norm(job.get("description") or "")
+    for o in others:
+        theirs = _title_tokens(o.get("title") or "")
+        if not theirs:
+            continue
+        if mine == theirs and len(mine) >= 4:
+            return o
+        overlap = len(mine & theirs) / len(mine | theirs)
+        employer = _employer_word(o.get("company") or "")
+        if overlap >= 0.6 and employer and f" {employer} " in f" {text} ":
+            return o
+    return None
+
+
+def step_dedup(ids: list[str]) -> int:
+    """Hides new aggregator jobs that repeat a job already in the base under the real employer."""
+    fresh = [j for jid in ids if (j := db.get_job(jid)) and j["status"] == "new"]
+    if not fresh:
+        return 0
+    others = [j for j in db.list_jobs() if db._norm(j.get("company") or "") not in _AGGREGATORS]
+    # what was sent or prepared matters most: check those first, so the reason names them
+    rank = {"applied": 0, "ready": 1, "rejected": 2, "viewed": 3}
+    others.sort(key=lambda j: rank.get(j["status"], 9))
+    hidden = 0
+    for job in fresh:
+        if (o := duplicate_of(job, [x for x in others if x["id"] != job["id"]])):
+            why = tr("duplicate: «{0}» — {1} ({2})", o["title"], o["company"], o["status"])
+            db.update_job(job["id"], status="hidden", filtered=why)
+            hidden += 1
+            log.info("Filtered out: %s — %s (%s)", job["title"], job["company"], why)
+    return hidden
+
+
 def step_hide_senior(settings: dict) -> int:
     """Hides senior/management roles among all «new» jobs — both old ones and ones found by manual search.
     Jobs the user restored from the filtered-out list (kv 'kept_ids') are left alone."""
@@ -513,6 +572,7 @@ def run(skip_search: bool = False, max_prepare: int | None = None) -> dict:
             ids = step_search(settings)
             summary["new"] = len(ids)
             summary["filtered"] = step_filter(settings, ids)
+            summary["filtered"] += step_dedup(ids)
         summary["filtered"] += step_hide_senior(settings)
         summary["analyzed"] = step_analyze(settings, resume_text, profile)
         limit = int(settings["auto_max_prepare"] if max_prepare is None else max_prepare)
@@ -532,6 +592,14 @@ def run(skip_search: bool = False, max_prepare: int | None = None) -> dict:
     return summary
 
 
+def _hours_since_last_run() -> float | None:
+    last = db.kv_get("last_run") or {}
+    try:
+        return (datetime.now() - datetime.fromisoformat(last["finished"])).total_seconds() / 3600
+    except (KeyError, TypeError, ValueError):
+        return None
+
+
 def _acquire_lock() -> bool:
     if LOCK_PATH.exists() and time.time() - LOCK_PATH.stat().st_mtime < 3 * 3600:
         return False
@@ -544,7 +612,7 @@ def install_schedule(times: str) -> None:
     pyw = ROOT / ".venv" / "Scripts" / "pythonw.exe"
     triggers = ", ".join(f"(New-ScheduledTaskTrigger -Daily -At '{t.strip()}')" for t in times.split(",") if t.strip())
     ps = (
-        f"$a = New-ScheduledTaskAction -Execute '{pyw}' -Argument '-m jobhunter.pipeline' -WorkingDirectory '{ROOT}';$t = @({triggers});$s = New-ScheduledTaskSettingsSet -StartWhenAvailable -DontStopIfGoingOnBatteries -AllowStartIfOnBatteries -ExecutionTimeLimit (New-TimeSpan -Hours 3);Register-ScheduledTask -TaskName '{TASK_NAME}' -Action $a -Trigger $t -Settings $s -Description 'JobHunter: job search and application preparation' -Force | Out-Null"
+        f"$a = New-ScheduledTaskAction -Execute '{pyw}' -Argument '-m jobhunter.pipeline --scheduled' -WorkingDirectory '{ROOT}';$t = @({triggers});$s = New-ScheduledTaskSettingsSet -StartWhenAvailable -DontStopIfGoingOnBatteries -AllowStartIfOnBatteries -ExecutionTimeLimit (New-TimeSpan -Hours 3);Register-ScheduledTask -TaskName '{TASK_NAME}' -Action $a -Trigger $t -Settings $s -Description 'JobHunter: job search and application preparation' -Force | Out-Null"
     )
     subprocess.run(["powershell", "-NoProfile", "-Command", ps], check=True)
 
@@ -568,6 +636,8 @@ def main() -> None:
     p.add_argument("--max-prepare", type=int, help="how many applications to prepare (default: from settings)")
     p.add_argument("--install-schedule", action="store_true", help="add a scheduled run")
     p.add_argument("--remove-schedule", action="store_true", help="remove the schedule")
+    p.add_argument("--scheduled", action="store_true",
+                   help="run from the scheduler: skipped if the last run finished less than auto_min_gap_hours ago")
     args = p.parse_args()
 
     if args.install_schedule:
@@ -587,6 +657,11 @@ def main() -> None:
                         datefmt="%Y-%m-%d %H:%M:%S", handlers=handlers)
     for noisy in ("fontTools", "httpx", "anthropic", "urllib3"):
         logging.getLogger(noisy).setLevel(logging.WARNING)
+    if args.scheduled and (gap := _hours_since_last_run()) is not None \
+            and gap < float(load_settings().get("auto_min_gap_hours", 4)):
+        # a missed morning run catches up when the PC wakes; don't repeat it a couple of hours later
+        log.info("Scheduled run skipped: the last run finished %.1f h ago", gap)
+        return
     if not _acquire_lock():
         log.warning("Autopilot is already running — this run is skipped")
         return
