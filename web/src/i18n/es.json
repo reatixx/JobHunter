@@ -88,6 +88,8 @@
     "skipBasque": "Descartar ofertas que exigen euskera",
     "skipCatalan": "Descartar ofertas que exigen catalán",
     "skipGalician": "Descartar ofertas que exigen gallego",
+    "skipRuBy": "Descartar empresas de Rusia y Bielorrusia",
+    "noRelocation": "Solo teletrabajo u ofertas cerca de casa",
     "blockWords": "Palabras bloqueadas",
     "blockWordsHint": "Separadas por comas; una oferta que contenga alguna se descarta",
     "autopilot": "Piloto automático",

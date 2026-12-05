@@ -28,7 +28,7 @@ SECRET_KEYS = {
 }
 
 DEFAULTS: dict = {
-    "ui_lang": "en",  # interface language: en / ru (locales/<lang>.json)
+    "ui_lang": "en",  # interface language: en / es / ru (locales/<lang>.json)
     "keywords": "",
     "location": "Madrid",
     "infojobs_province": "",          # e.g. "madrid", "barcelona"; empty = all of Spain
@@ -65,18 +65,17 @@ DEFAULTS: dict = {
     "auto_min_gap_hours": 4,          # a scheduled run is skipped if the last run finished less than this ago
     # international remote: separate queries (in English — these boards are English-speaking), no city
     "remote_sources": ["remotive", "remoteok", "himalayas", "jobicy", "arbeitnow"],
-    "remote_queries": "russian\ncustomer support\nit support\nhelpdesk\ntechnical support\nservice desk\nfrontend junior",
+    "remote_queries": "customer support\nit support\nhelpdesk\ntechnical support\nservice desk\nfrontend junior",
     # a region-restricted job is kept only if the region contains one of these words
     "remote_regions": "worldwide, anywhere, global, europe, emea, eu, spain, españa, cet, utc, sin restricción",
     # Russian-language sources (Habr Career, Telegram channels) and their queries
-    "ru_sources": ["habr", "telegram"],
+    "ru_sources": [],                 # off by default; available: habr, telegram
     "ru_queries": "техническая поддержка\nспециалист поддержки\nsupport\nhelpdesk\nтестировщик\nfrontend\nверстальщик",
     "tg_channels": "remote_jobs_ru, remoteit, jobforjunior, remocate, forfrontend, geekjobs",
-    "skip_ru_by": True,               # filter out companies from Russia and Belarus
+    "skip_ru_by": False,              # optional: filter out companies from Russia and Belarus
     # no relocation: keep only remote jobs or jobs in these places
-    "no_relocation": True,
-    "home_area": ("bilbao, bizkaia, vizcaya, barakaldo, getxo, basauri, leioa, erandio, sestao, portugalete, "
-                  "santurtzi, galdakao, derio, zamudio, sondika, arrigorriaga, durango, bilbo"),
+    "no_relocation": False,
+    "home_area": "",                  # comma-separated towns, e.g. "bilbao, getxo, barakaldo"
     "telegram_chat_id": 0,           # chat the bot is bound to (the first one that sent /start)
 }
 

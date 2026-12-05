@@ -86,6 +86,8 @@ export interface Stats {
 export interface Settings {
   location: string
   home_area: string
+  no_relocation: boolean
+  skip_ru_by: boolean
   auto_queries: string
   auto_min_score: number
   auto_max_prepare: number

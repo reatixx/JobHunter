@@ -28,7 +28,7 @@ Status = Literal["new", "ready", "interesting", "applied", "viewed", "interview"
 _HEAVY = ("description", "letter", "cv", "tailoring")
 # settings the web interface may change; secrets and machine paths stay in .env / settings.json
 EDITABLE_SETTINGS = {
-    "ui_lang", "location", "home_area", "letter_language", "applicant_notes",
+    "ui_lang", "location", "home_area", "no_relocation", "skip_ru_by", "letter_language", "applicant_notes",
     "auto_queries", "auto_min_score", "auto_max_prepare", "auto_max_analyze", "auto_remote_only",
     "auto_skip_english_required", "auto_skip_basque", "auto_skip_catalan", "auto_skip_galician",
     "auto_skip_english_ads", "auto_skip_senior", "auto_block_words", "auto_times", "auto_min_gap_hours",

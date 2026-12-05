@@ -610,7 +610,7 @@ with tab_settings:
                                               settings["exclude_words"], placeholder="senior, comercial, prácticas")
 
     st.subheader(tr("Interface"))
-    ui_opts = {"en": "English", "ru": "Русский"}
+    ui_opts = {"en": "English", "es": "Español", "ru": "Русский"}
     settings["ui_lang"] = st.radio(tr("Interface language (restart the app and the bot after changing)"),
                                    list(ui_opts), horizontal=True, format_func=ui_opts.get,
                                    index=list(ui_opts).index(settings.get("ui_lang", "en")))
