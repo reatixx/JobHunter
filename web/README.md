@@ -1,32 +1,16 @@
-# React + TypeScript + Vite
+# JobHunter web UI
 
-This template provides a minimal setup to get React working in Vite with HMR and some Oxlint rules.
+React 19 + TypeScript + Vite frontend for JobHunter. It talks to the FastAPI backend (`jobhunter/api.py`), or runs on fictional data in demo mode.
 
-Currently, two official plugins are available:
-
-- [@vitejs/plugin-react](https://github.com/vitejs/vite-plugin-react/blob/main/packages/plugin-react) uses [Oxc](https://oxc.rs)
-- [@vitejs/plugin-react-swc](https://github.com/vitejs/vite-plugin-react/blob/main/packages/plugin-react-swc) uses [SWC](https://swc.rs/)
-
-## React Compiler
-
-The React Compiler is not enabled on this template because of its impact on dev & build performances. To add it, see [this documentation](https://react.dev/learn/react-compiler/installation).
-
-## Expanding the Oxlint configuration
-
-If you are developing a production application, we recommend enabling type-aware lint rules by installing `tsrs` and editing `.oxlintrc.json`:
-
-```json
-{
-  "$schema": "./node_modules/oxlint/configuration_schema.json",
-  "plugins": ["react", "typescript", "oxc"],
-  "options": {
-    "typeAware": true
-  },
-  "rules": {
-    "react/rules-of-hooks": "error",
-    "react/only-export-components": ["warn", { "allowConstantExport": true }]
-  }
-}
+```bash
+npm install
+npm run dev          # UI on :5173, proxies /api to the backend on :8000
+npm run dev:demo     # same UI on built-in demo data, no backend needed
+npm run build        # web/dist, served by `python -m jobhunter.api` at http://localhost:8000
+npm run build:demo   # web/dist-demo, a static site for GitHub Pages
 ```
 
-See the [Oxlint rules documentation](https://oxc.rs/docs/guide/usage/linter/rules) for the full list of rules and categories.
+- Data: TanStack Query; filters live in the URL, so Back works and a filtered view can be shared.
+- i18n: i18next, Spanish / English / Russian (`src/i18n`).
+- Styling: CSS Modules over design tokens in `src/index.css`, light and dark themes, no UI library.
+- Charts: hand-written SVG with tooltips and a table for screen readers.
