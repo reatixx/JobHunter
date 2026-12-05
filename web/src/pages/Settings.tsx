@@ -60,6 +60,7 @@ export function Settings() {
         <Card title={t('settings.search')}>
           <div className={s.fields}>
             {text('location', t('settings.location'))}
+            {check('no_relocation', t('settings.noRelocation'))}
             {text('home_area', t('settings.homeArea'), t('settings.homeAreaHint'), true)}
             {text('auto_queries', t('settings.queries'), t('settings.queriesHint'), true)}
           </div>
@@ -73,6 +74,7 @@ export function Settings() {
             {check('auto_skip_basque', t('settings.skipBasque'))}
             {check('auto_skip_catalan', t('settings.skipCatalan'))}
             {check('auto_skip_galician', t('settings.skipGalician'))}
+            {check('skip_ru_by', t('settings.skipRuBy'))}
             {text('auto_block_words', t('settings.blockWords'), t('settings.blockWordsHint'))}
           </div>
         </Card>

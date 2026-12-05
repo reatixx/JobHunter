@@ -1,6 +1,6 @@
 """Interface language. Strings in the code are English; translations live in locales/<lang>.json.
 
-The language comes from the ui_lang setting (en / ru) and is read once at import time:
+The language comes from the ui_lang setting (en / es / ru) and is read once at import time:
 restart the app and the bot after changing it.
 """
 from __future__ import annotations
@@ -9,7 +9,7 @@ import json
 from pathlib import Path
 
 LOCALES = Path(__file__).resolve().parent.parent / "locales"
-LANG_NAMES = {"en": "English", "ru": "Russian"}
+LANG_NAMES = {"en": "English", "es": "Spanish", "ru": "Russian"}
 
 
 def _load_lang() -> str:

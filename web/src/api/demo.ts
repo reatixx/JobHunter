@@ -9,6 +9,8 @@ const KEY = 'jobhunter-demo-v1'
 const DEFAULT_SETTINGS: Settings = {
   location: 'Bilbao',
   home_area: 'bilbao, bizkaia, getxo, barakaldo',
+  no_relocation: true,
+  skip_ru_by: false,
   auto_queries: 'soporte técnico | Bilbao\nhelpdesk | remoto\nfrontend junior | Bilbao',
   auto_min_score: 65,
   auto_max_prepare: 5,

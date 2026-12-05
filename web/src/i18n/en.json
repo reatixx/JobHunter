@@ -88,6 +88,8 @@
     "skipBasque": "Skip jobs that require Basque",
     "skipCatalan": "Skip jobs that require Catalan",
     "skipGalician": "Skip jobs that require Galician",
+    "skipRuBy": "Skip companies from Russia and Belarus",
+    "noRelocation": "Only remote jobs or jobs close to home",
     "blockWords": "Block words",
     "blockWordsHint": "Comma-separated; a job containing any of them is filtered out",
     "autopilot": "Autopilot",

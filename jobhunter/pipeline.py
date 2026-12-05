@@ -243,7 +243,7 @@ def filter_reason(job: dict, settings: dict) -> str:
         return tr("English named in the title («{0}»)", m.group(0))
     if not region_ok(job.get("location") or "", settings):
         return tr("not open to candidates in Spain ({0})", job['location'].removeprefix('Remoto:').strip()[:60])
-    if settings.get("skip_ru_by", True) and (m := ru_by_marker(job)):
+    if settings.get("skip_ru_by", False) and (m := ru_by_marker(job)):
         return tr("looks like a company from Russia/Belarus («{0}»)", m)
     if why := location_reason(job, settings):
         return why
