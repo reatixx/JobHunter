@@ -1,0 +1,19 @@
+<!doctype html>
+<html lang="es">
+  <head>
+    <meta charset="UTF-8" />
+    <link rel="icon" type="image/svg+xml" href="./favicon.svg" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta name="description" content="JobHunter: AI job search assistant — finds jobs, filters them, scores the match and prepares tailored applications." />
+    <title>JobHunter</title>
+    <script>
+      // apply the saved theme before the first paint, so there is no flash of the wrong one
+      document.documentElement.dataset.theme = localStorage.getItem('jobhunter-theme')
+        || (matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light')
+    </script>
+  </head>
+  <body>
+    <div id="root"></div>
+    <script type="module" src="/src/main.tsx"></script>
+  </body>
+</html>

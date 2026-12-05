@@ -1,0 +1,15 @@
+.stats { display: grid; grid-template-columns: repeat(4, 1fr); gap: var(--space-4); margin-bottom: var(--space-4); }
+.statLink { text-decoration: none; color: inherit; display: block; height: 100%; }
+.statLink > section { height: 100%; transition: border-color 0.15s; }
+.statLink:hover > section { border-color: var(--accent); }
+.grid { display: grid; grid-template-columns: 2fr 1fr; gap: var(--space-4); }
+.wide { grid-column: 1 / -1; }
+.run { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--space-3); }
+.runText { display: grid; gap: 2px; }
+.runMeta { font-size: 13px; color: var(--text-3); }
+.questions { margin-top: var(--space-3); font-size: 14px; color: var(--warn); }
+
+@media (max-width: 1000px) {
+  .stats { grid-template-columns: repeat(2, 1fr); }
+  .grid { grid-template-columns: 1fr; }
+}

@@ -1,0 +1,45 @@
+/* --- column chart --- */
+.columns { position: relative; }
+.columns svg { display: block; width: 100%; height: auto; overflow: visible; }
+.grid { stroke: var(--border); stroke-width: 1; }
+.axis { fill: var(--text-3); font-size: 11px; font-variant-numeric: tabular-nums; }
+.col { fill: var(--accent); transition: opacity 0.15s; }
+.columns:has(.hit:hover) .col { opacity: 0.45; }
+.colActive { opacity: 1 !important; }
+.hit { fill: transparent; cursor: default; }
+
+.tooltip {
+  position: absolute;
+  top: 0;
+  transform: translate(-50%, -110%);
+  padding: 6px 10px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+  background: var(--surface);
+  box-shadow: var(--shadow-lg);
+  font-size: 12px;
+  white-space: nowrap;
+  pointer-events: none;
+}
+.tooltip strong { font-size: 14px; font-variant-numeric: tabular-nums; }
+
+/* --- horizontal bar list --- */
+.bars { display: grid; gap: var(--space-3); margin: 0; padding: 0; list-style: none; }
+.bar { display: grid; grid-template-columns: minmax(110px, max-content) 1fr; gap: var(--space-3); align-items: center; font-size: 14px; }
+.barLabel { color: var(--text-2); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.barTrack { display: flex; align-items: center; gap: var(--space-2); min-width: 0; }
+.barFill {
+  height: 14px;
+  min-width: 2px;
+  border-radius: 0 4px 4px 0;
+  background: var(--accent);
+  transition: width 0.6s var(--ease);
+}
+.barValue { font-weight: 600; font-variant-numeric: tabular-nums; }
+.barSub { color: var(--text-3); font-weight: 400; margin-left: 4px; }
+
+/* --- stat tile --- */
+.stat { display: grid; gap: 2px; }
+.statLabel { font-size: 13px; color: var(--text-2); }
+.statValue { font-size: 28px; font-weight: 650; letter-spacing: -0.02em; font-variant-numeric: tabular-nums; }
+.statNote { font-size: 13px; color: var(--text-3); }
