@@ -115,4 +115,36 @@ export interface Api {
   getSettings(): Promise<Settings>
   saveSettings(changes: Partial<Settings>): Promise<Settings>
   runAutopilot(): Promise<void>
+  profile(): Promise<Profile>
+  saveFacts(text: string): Promise<void>
+  answerQuestion(id: string, body: { answer?: string; skip?: boolean }): Promise<Question>
+  trackResumeUrl(track: string): string | null
+}
+
+export interface Question {
+  id: string
+  q: string
+  a: string
+  status: 'open' | 'answered' | 'skipped'
+  context: string
+  asked: string | null
+}
+
+export interface ResumeTrack {
+  id: string
+  name: string
+  roles: string[]
+  has_pdf: boolean
+  built_at: string | null
+  lang: string | null
+  headline: string | null
+  summary: string | null
+  keywords: string[]
+  changes: string[]
+}
+
+export interface Profile {
+  facts: string
+  questions: Question[]
+  tracks: ResumeTrack[]
 }

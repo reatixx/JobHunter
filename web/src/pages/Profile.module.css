@@ -1,0 +1,132 @@
+.sectionTitle {
+  margin-bottom: var(--space-3);
+  font-size: 13px;
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+  color: var(--text-2);
+}
+.muted { font-size: 14px; color: var(--text-3); }
+
+/* --- resume cards --- */
+.tracks {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(280px, 1fr));
+  gap: var(--space-4);
+  margin-bottom: var(--space-5);
+}
+.track {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+  padding: var(--space-5);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-lg);
+  background: var(--surface);
+  box-shadow: var(--shadow);
+  overflow: hidden;
+}
+.track[data-built]::before {
+  content: '';
+  position: absolute;
+  inset: 0 0 auto;
+  height: 3px;
+  background: linear-gradient(90deg, var(--accent), var(--accent-2));
+}
+.track:not([data-built]) { border-style: dashed; box-shadow: none; background: transparent; }
+.trackHead { display: flex; align-items: center; gap: var(--space-3); }
+.trackIcon {
+  display: grid;
+  place-items: center;
+  flex: none;
+  width: 40px;
+  height: 40px;
+  border-radius: 12px;
+  background: var(--accent-soft);
+  font-size: 20px;
+}
+.trackName { display: grid; flex: 1; min-width: 0; }
+.trackName span { font-size: 12px; color: var(--text-3); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.headline { font-size: 17px; font-weight: 650; letter-spacing: -0.01em; }
+.summary {
+  display: -webkit-box;
+  -webkit-line-clamp: 4;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+  font-size: 14px;
+  color: var(--text-2);
+}
+.keywords { display: flex; flex-wrap: wrap; gap: 6px; margin: 0; padding: 0; list-style: none; }
+.keywords li {
+  padding: 2px 10px;
+  border-radius: 999px;
+  background: var(--surface-2);
+  font-size: 12px;
+  font-weight: 500;
+  color: var(--text-2);
+}
+.changes { font-size: 13px; color: var(--text-2); }
+.changes summary { cursor: pointer; color: var(--accent); font-weight: 500; }
+.changes ul { margin: var(--space-2) 0 0; padding-left: 18px; }
+.trackFoot { margin-top: auto; padding-top: var(--space-2); }
+
+/* --- fact base and questions --- */
+.grid { display: grid; grid-template-columns: minmax(0, 3fr) minmax(0, 2fr); gap: var(--space-4); align-items: start; }
+
+.facts {
+  width: 100%;
+  min-height: 420px;
+  padding: var(--space-4);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  background: var(--surface-2);
+  font: 13px/1.6 var(--mono);
+  resize: vertical;
+}
+.facts:focus { background: var(--surface); }
+.factsBar { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-3); margin-top: var(--space-3); }
+.factsMeta { display: flex; align-items: center; gap: var(--space-2); margin-left: auto; font-size: 12px; color: var(--text-3); }
+.saved { font-size: 14px; color: var(--good); }
+
+.qTitle { display: inline-flex; align-items: center; gap: var(--space-2); }
+.badge {
+  padding: 0 8px;
+  border-radius: 999px;
+  background: var(--warn-soft);
+  color: var(--warn);
+  font-size: 12px;
+  font-variant-numeric: tabular-nums;
+}
+.questions { display: grid; gap: var(--space-3); margin: 0; padding: 0; list-style: none; }
+.question {
+  display: grid;
+  gap: var(--space-2);
+  padding: var(--space-3) var(--space-4);
+  border: 1px solid var(--border);
+  border-left: 3px solid var(--warn);
+  border-radius: var(--radius);
+}
+.qText { font-weight: 600; font-size: 14px; }
+.qContext { font-size: 12px; color: var(--text-3); }
+.answer {
+  width: 100%;
+  padding: var(--space-2) var(--space-3);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+  background: var(--surface);
+  resize: vertical;
+}
+.qActions { display: flex; align-items: center; gap: var(--space-2); }
+
+.done { margin-top: var(--space-4); font-size: 14px; }
+.done summary { cursor: pointer; color: var(--text-2); font-weight: 500; }
+.doneList { display: grid; gap: var(--space-3); margin: var(--space-3) 0 0; padding: 0; list-style: none; }
+.doneList li { display: grid; gap: 2px; }
+.doneQ { color: var(--text-2); }
+.doneA { padding-left: var(--space-3); border-left: 2px solid var(--good); }
+
+@media (max-width: 1000px) {
+  .grid { grid-template-columns: 1fr; }
+}
+.factsHint { margin: calc(-1 * var(--space-2)) 0 var(--space-3); font-size: 13px; color: var(--text-3); }

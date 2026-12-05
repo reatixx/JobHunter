@@ -1,11 +1,46 @@
 {
-  "app": { "tagline": "AI job search assistant", "demo": "Demo with fictional data", "demoHint": "Nothing here is real: companies and jobs are invented. Your clicks are saved only in this browser." },
-  "nav": { "dashboard": "Dashboard", "jobs": "Jobs", "applications": "Applications", "settings": "Settings" },
-  "theme": { "light": "Light theme", "dark": "Dark theme" },
-  "lang": { "label": "Language" },
-  "status": { "new": "New", "ready": "Ready to send", "interesting": "Interesting", "applied": "Sent", "viewed": "Viewed", "interview": "Interview", "rejected": "Rejected", "hidden": "Hidden" },
-  "event": { "applied": "Sent", "viewed": "Viewed", "reply": "Reply", "interview": "Interview", "offer": "Offer", "rejected": "Rejected" },
-  "verdict": { "apply": "Worth applying", "maybe": "Maybe", "no_match": "Not a match" },
+  "app": {
+    "tagline": "AI job search assistant",
+    "demo": "Demo with fictional data",
+    "demoHint": "Nothing here is real: companies and jobs are invented. Your clicks are saved only in this browser."
+  },
+  "nav": {
+    "dashboard": "Dashboard",
+    "jobs": "Jobs",
+    "applications": "Applications",
+    "settings": "Settings",
+    "profile": "Profile"
+  },
+  "theme": {
+    "light": "Light theme",
+    "dark": "Dark theme"
+  },
+  "lang": {
+    "label": "Language"
+  },
+  "status": {
+    "new": "New",
+    "ready": "Ready to send",
+    "interesting": "Interesting",
+    "applied": "Sent",
+    "viewed": "Viewed",
+    "interview": "Interview",
+    "rejected": "Rejected",
+    "hidden": "Hidden"
+  },
+  "event": {
+    "applied": "Sent",
+    "viewed": "Viewed",
+    "reply": "Reply",
+    "interview": "Interview",
+    "offer": "Offer",
+    "rejected": "Rejected"
+  },
+  "verdict": {
+    "apply": "Worth applying",
+    "maybe": "Maybe",
+    "no_match": "Not a match"
+  },
   "dashboard": {
     "title": "Dashboard",
     "found": "Jobs found",
@@ -71,7 +106,51 @@
     "salary": "Salary",
     "found": "Found {{date}}"
   },
-  "apps": { "title": "Applications", "subtitle": "Everything prepared or sent, from draft to answer", "empty": "Nothing here yet", "all": "All stages", "pipeline": "Stages", "waiting": "waiting to be sent", "sentTotal": "{{count}} sent in total", "ofSent": "{{pct}}% of sent", "found": "found", "progress": "Progress", "steps": { "ready": "Draft", "applied": "Sent", "viewed": "Viewed", "interview": "Interview" } },
+  "apps": {
+    "title": "Applications",
+    "subtitle": "Everything prepared or sent, from draft to answer",
+    "empty": "Nothing here yet",
+    "all": "All stages",
+    "pipeline": "Stages",
+    "waiting": "waiting to be sent",
+    "sentTotal": "{{count}} sent in total",
+    "ofSent": "{{pct}}% of sent",
+    "found": "found",
+    "progress": "Progress",
+    "steps": {
+      "ready": "Draft",
+      "applied": "Sent",
+      "viewed": "Viewed",
+      "interview": "Interview"
+    }
+  },
+  "profile": {
+    "title": "Profile",
+    "subtitle": "The facts your resumes and letters are built from",
+    "resumes": "Resumes by job type",
+    "keywords": "Keywords",
+    "download": "Download PDF",
+    "notBuilt": "Not built yet",
+    "notBuiltHint": "Built from the fact base when the autopilot or the /cv command runs.",
+    "pdfLocal": "The PDF is available in the local version",
+    "changes_one": "{{count}} change from the original",
+    "changes_other": "{{count}} changes from the original",
+    "facts": "Fact base",
+    "factsHint": "Markdown. Mark anything unsure as «TO CLARIFY»: agents won’t use it and will ask instead.",
+    "toClarify_one": "{{count}} to clarify",
+    "toClarify_other": "{{count}} to clarify",
+    "chars_one": "{{count}} character",
+    "chars_other": "{{count}} characters",
+    "questions": "Questions from the agents",
+    "questionsHint": "Answers go into the fact base",
+    "noQuestions": "No open questions",
+    "answerPlaceholder": "Your answer…",
+    "answer": "Answer",
+    "skip": "Skip",
+    "answered_one": "Answered or skipped: {{count}}",
+    "answered_other": "Answered or skipped: {{count}}",
+    "skipped": "skipped"
+  },
   "settings": {
     "title": "Settings",
     "subtitle": "What to search for and what to filter out automatically",
@@ -104,5 +183,8 @@
     "save": "Save",
     "saved": "Saved"
   },
-  "error": { "title": "Something went wrong", "backend": "Is the backend running? python -m jobhunter.api" }
+  "error": {
+    "title": "Something went wrong",
+    "backend": "Is the backend running? python -m jobhunter.api"
+  }
 }
