@@ -48,6 +48,7 @@
 }
 .trackName { display: grid; flex: 1; min-width: 0; }
 .trackName span { font-size: 12px; color: var(--text-3); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.trackName strong { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .headline { font-size: 17px; font-weight: 650; letter-spacing: -0.01em; }
 .summary {
   display: -webkit-box;
