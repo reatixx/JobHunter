@@ -1,0 +1,198 @@
+/* Each stage colours itself from its tone, so tiles, headings and rows stay in step. */
+[data-tone='accent'] { --tone: var(--accent); --tone-soft: var(--accent-soft); }
+[data-tone='info'] { --tone: var(--info); --tone-soft: var(--info-soft); }
+[data-tone='good'] { --tone: var(--good); --tone-soft: var(--good-soft); }
+[data-tone='warn'] { --tone: var(--warn); --tone-soft: var(--warn-soft); }
+[data-tone='bad'] { --tone: var(--bad); --tone-soft: var(--bad-soft); }
+
+/* --- pipeline summary --- */
+.pipeline {
+  display: grid;
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+  gap: var(--space-3);
+  margin-bottom: var(--space-5);
+}
+.stage {
+  position: relative;
+  display: grid;
+  grid-template-columns: auto 1fr;
+  grid-template-areas: 'icon count' 'label label' 'hint hint';
+  align-items: center;
+  column-gap: var(--space-3);
+  row-gap: 2px;
+  padding: var(--space-4);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-lg);
+  background: var(--surface);
+  box-shadow: var(--shadow);
+  text-align: left;
+  cursor: pointer;
+  overflow: hidden;
+  transition: border-color 0.15s, transform 0.15s var(--ease), box-shadow 0.15s;
+}
+/* a thin band of the stage colour along the top */
+.stage::before {
+  content: '';
+  position: absolute;
+  inset: 0 0 auto;
+  height: 3px;
+  background: var(--tone);
+}
+.stage:hover { transform: translateY(-2px); box-shadow: var(--shadow-lg); }
+.stage[aria-pressed='true'] { border-color: var(--tone); background: var(--tone-soft); }
+.stageIcon {
+  grid-area: icon;
+  display: grid;
+  place-items: center;
+  width: 36px;
+  height: 36px;
+  border-radius: 10px;
+  background: var(--tone-soft);
+  color: var(--tone);
+}
+.stage[aria-pressed='true'] .stageIcon { background: var(--surface); }
+.stageCount {
+  grid-area: count;
+  justify-self: end;
+  font-size: 30px;
+  font-weight: 700;
+  line-height: 1;
+  letter-spacing: -0.02em;
+  font-variant-numeric: tabular-nums;
+}
+.stageLabel { grid-area: label; margin-top: var(--space-3); font-weight: 600; font-size: 14px; }
+.stageHint { grid-area: hint; font-size: 12px; color: var(--text-3); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+
+.clear {
+  margin: calc(-1 * var(--space-2)) 0 var(--space-4);
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--accent);
+  font-size: 14px;
+  font-weight: 500;
+  cursor: pointer;
+}
+
+/* --- groups of rows --- */
+.group { margin-bottom: var(--space-5); }
+.groupHead {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  margin-bottom: var(--space-3);
+  font-size: 13px;
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+  color: var(--text-2);
+}
+.groupIcon { display: inline-grid; color: var(--tone); }
+.groupIcon svg { width: 15px; height: 15px; }
+.groupCount {
+  padding: 0 8px;
+  border-radius: 999px;
+  background: var(--tone-soft);
+  color: var(--tone);
+  font-variant-numeric: tabular-nums;
+}
+.list { display: grid; gap: var(--space-2); margin: 0; padding: 0; list-style: none; }
+
+.row {
+  position: relative;
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) 190px auto 92px 12px;
+  align-items: center;
+  gap: var(--space-4);
+  width: 100%;
+  padding: var(--space-3) var(--space-4) var(--space-3) var(--space-4);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-lg);
+  background: var(--surface);
+  text-align: left;
+  cursor: pointer;
+  overflow: hidden;
+  transition: border-color 0.15s, box-shadow 0.15s, transform 0.15s var(--ease);
+}
+/* stage colour as a stripe on the left edge */
+.row::before {
+  content: '';
+  position: absolute;
+  inset: 0 auto 0 0;
+  width: 3px;
+  background: var(--tone);
+}
+.row:hover { box-shadow: var(--shadow-lg); transform: translateY(-1px); }
+.row[aria-current='true'] { border-color: var(--tone); }
+.rowMain { display: grid; gap: 2px; min-width: 0; }
+.rowTitle { font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.rowMeta { display: flex; flex-wrap: wrap; gap: 0 var(--space-3); font-size: 13px; color: var(--text-2); }
+.rowMeta > span + span::before { content: '·'; margin-right: var(--space-3); color: var(--text-3); }
+.rowDate { display: grid; justify-items: end; font-size: 13px; font-weight: 500; white-space: nowrap; }
+.rowDateLabel { font-size: 12px; font-weight: 400; color: var(--text-3); }
+.chevron { font-size: 22px; line-height: 1; color: var(--text-3); transition: transform 0.15s var(--ease); }
+.row:hover .chevron { transform: translateX(3px); color: var(--tone); }
+
+/* --- progress tracker --- */
+.progress {
+  position: relative;
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  align-items: center;
+  justify-items: center;
+  row-gap: 6px;
+  padding-top: 2px;
+}
+.track {
+  position: absolute;
+  top: 7px;
+  left: 12.5%;
+  right: 12.5%;
+  height: 2px;
+  border-radius: 2px;
+  background: var(--border);
+}
+.fill {
+  display: block;
+  height: 100%;
+  width: calc(var(--done) * 100%);
+  border-radius: inherit;
+  background: var(--tone);
+}
+.dot {
+  position: relative;
+  grid-row: 1;
+  width: 12px;
+  height: 12px;
+  border: 2px solid var(--border);
+  border-radius: 50%;
+  background: var(--surface);
+}
+.dot[data-on] { border-color: var(--tone); background: var(--tone); box-shadow: 0 0 0 3px var(--surface); }
+.cross {
+  position: relative;
+  grid-row: 1;
+  margin-top: -2px;
+  box-shadow: 0 0 0 3px var(--surface);
+  display: grid;
+  place-items: center;
+  width: 16px;
+  height: 16px;
+  border-radius: 50%;
+  background: var(--bad);
+  color: var(--surface);
+  font-size: 10px;
+  font-weight: 700;
+}
+.progressLabel { grid-column: 1 / -1; font-size: 12px; font-weight: 500; color: var(--tone); }
+
+@media (max-width: 1100px) {
+  .pipeline { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+  .row { grid-template-columns: auto minmax(0, 1fr) 150px auto 12px; }
+  .rowDate { display: none; }
+}
+@media (max-width: 720px) {
+  .pipeline { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .row { grid-template-columns: auto minmax(0, 1fr) auto; gap: var(--space-3); }
+  .progress, .chevron { display: none; }
+}

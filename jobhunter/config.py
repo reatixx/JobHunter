@@ -57,9 +57,12 @@ DEFAULTS: dict = {
     "auto_remote_only": False,        # keep remote jobs only
     "auto_skip_english_required": True,  # filter out jobs that require high English
     "auto_skip_basque": True,         # filter out jobs that require Basque («valorable» stays)
+    "auto_skip_catalan": True,        # same for Catalan
+    "auto_skip_galician": True,       # same for Galician
     "auto_skip_english_ads": True,   # filter out job ads written entirely in English
     "auto_block_words": "",           # comma-separated; words in the job text that filter it out
     "auto_times": "09:00,15:00",      # when to run on schedule
+    "auto_min_gap_hours": 4,          # a scheduled run is skipped if the last run finished less than this ago
     # international remote: separate queries (in English — these boards are English-speaking), no city
     "remote_sources": ["remotive", "remoteok", "himalayas", "jobicy", "arbeitnow"],
     "remote_queries": "russian\ncustomer support\nit support\nhelpdesk\ntechnical support\nservice desk\nfrontend junior",

@@ -474,6 +474,10 @@ with tab_auto:
             tr("Filter out jobs that require high English (B2+, C1, fluent)"), settings["auto_skip_english_required"])
         settings["auto_skip_basque"] = st.checkbox(tr("Filter out jobs that require Basque (euskera)"),
                                                    settings.get("auto_skip_basque", True))
+        settings["auto_skip_catalan"] = st.checkbox(tr("Filter out jobs that require Catalan"),
+                                                    settings.get("auto_skip_catalan", True))
+        settings["auto_skip_galician"] = st.checkbox(tr("Filter out jobs that require Galician"),
+                                                     settings.get("auto_skip_galician", True))
         settings["auto_skip_english_ads"] = st.checkbox(tr("Filter out job ads written in English"),
                                                         settings["auto_skip_english_ads"])
         settings["auto_remote_only"] = st.checkbox(tr("Remote only"), settings["auto_remote_only"])

@@ -36,14 +36,33 @@ TRACKS = {
                   "first: HTML, CSS, JavaScript, templates, courses and study projects. Support experience "
                   "shows understanding of users and production incidents."),
     },
+    "hardware": {
+        "name": tr("Hardware"),
+        "roles": ["Técnico microinformático", "Técnico informático", "Técnico de soporte microinformático",
+                  "Técnico de sistemas junior", "Técnico de montaje y reparación de equipos"],
+        "focus": ("Track «hardware»: position the candidate as a microinformática technician (PC assembly, "
+                  "repair, diagnostics, OS installation, BIOS/UEFI, basic networks) with IT support experience. "
+                  "Put first: hardware skills and the Ipartek microinformática course, then the support job. "
+                  "The hardware experience is PERSONAL (own PCs, family, friends): show it as a separate block "
+                  "explicitly labelled «Experiencia personal», never as employment, with no invented dates, "
+                  "employers or numbers. Backups: only Windows restore points."),
+    },
 }
 
 _FRONTEND = re.compile(r"front|react|angular|vue|javascript|\bjs\b|typescript|maquetad|desarrollador|developer|"
                        r"programador|web|full ?stack|software engineer", re.I)
 
 
+_HARDWARE = re.compile(r"microinform|hardware|montaje|reparaci[oó]n|t[eé]cnico/?a? inform[aá]tico|"
+                       r"soporte inform[aá]tico|t[eé]cnico/?a? de sistemas|sistemas inform[aá]ticos|"
+                       r"puesto de usuario|workplace|field|de campo", re.I)
+
+
 def job_track(job: dict) -> str:
-    return "frontend" if _FRONTEND.search(job.get("title") or "") else "support"
+    title = job.get("title") or ""
+    if _FRONTEND.search(title):
+        return "frontend"
+    return "hardware" if _HARDWARE.search(title) else "support"
 
 
 # --- fact base -------------------------------------------------------------------

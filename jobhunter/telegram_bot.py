@@ -74,6 +74,7 @@ def buttons(rid: int) -> dict:
          {"text": tr("🙈 Skip"), "callback_data": f"no:{rid}"}],
         [{"text": tr("✏️ Edit letter"), "callback_data": f"ed:{rid}"},
          {"text": tr("🤖 Claude, send it"), "callback_data": f"cq:{rid}"}],
+        [{"text": tr("📄 Resume PDF"), "callback_data": f"cv:{rid}"}],
     ]}
 
 
@@ -94,13 +95,20 @@ def card_text(job: dict) -> str:
     return "\n".join(lines)
 
 
-def send_application(job: dict, chat_id: int | None = None) -> None:
-    send(card_text(job), chat_id)
+def resume_pdf(job: dict) -> Path | None:
     folder = Path(job["app_dir"]) if job.get("app_dir") else None
-    pdf = next(folder.glob("*.pdf"), None) if folder and folder.exists() else None
-    if pdf:
-        send_file(pdf, tr("Resume for this job"), chat_id)
-    send_letter(job, chat_id)
+    return next(folder.glob("*.pdf"), None) if folder and folder.exists() else None
+
+
+def send_application(job: dict, chat_id: int | None = None) -> None:
+    """One message per application: card + letter + buttons; the resume PDF comes on the «📄» button."""
+    letter = tr("✉️ <b>Letter</b> (tap to copy):\n<code>{0}</code>", e(job.get("letter") or tr("(no letter)")))
+    text = card_text(job) + "\n\n" + letter
+    if len(text) > 4096:  # too long for one message (cutting it would break the HTML): the old way, in two
+        send(card_text(job), chat_id)
+        send_letter(job, chat_id)
+        return
+    send(text, chat_id, buttons(job["rid"]))
 
 
 def send_letter(job: dict, chat_id: int | None = None) -> None:
@@ -165,7 +173,8 @@ HELP = (tr("I send the applications prepared by the JobHunter autopilot.\n\n/rea
            "agent's questions with a reply — the answer goes into the fact base.\nAny plain text (not a "
            "command) is a message for Claude; it will read it in its memory.\nUnder each letter there are "
            "buttons: ✅ Sent (marks the application), 🙈 Skip, ✏️ Edit letter.")
-        + "\n\n" + tr("/report — applications report: who answered, which sites work (comes by itself on Sunday evenings)"))
+        + "\n\n" + tr("/report — applications report: who answered, which sites work (comes by itself on Sunday evenings)")
+        + "\n" + tr("/stats — full analytics of sent applications: answered, invited, rejected, ignored"))
 
 
 def _run_pipeline() -> None:
@@ -234,6 +243,9 @@ def handle_message(msg: dict) -> None:
         from .report import build
         arg = text.split()[1] if len(text.split()) > 1 else ""
         send(build(int(arg) if arg.isdigit() else 7))
+    elif cmd == "/stats":
+        from .report import build_stats
+        send(build_stats())
     elif cmd == "/questions":
         if not send_questions(only_new=False):
             send(tr("No open questions 👍"))
@@ -326,6 +338,12 @@ def handle_callback(cb: dict) -> None:
         call("answerCallbackQuery", callback_query_id=cb["id"], text=tr("Job not found"))
         return
     note = ""
+    if action == "cv":
+        pdf = resume_pdf(job)
+        call("answerCallbackQuery", callback_query_id=cb["id"], text="" if pdf else tr("No resume PDF for this job"))
+        if pdf:
+            send_file(pdf, tr("Resume for «{0}»", e(job["title"])))
+        return  # the buttons stay: the application is still undecided
     if action == "ok":
         db.update_job(job["id"], status="applied", applied_at=datetime.now().isoformat(timespec="seconds"))
         note = tr("✅ Marked: application sent")
@@ -372,6 +390,7 @@ def poll_forever() -> None:
         {"command": "cv", "description": tr("Rebuild the resumes from the fact base")},
         {"command": "status", "description": tr("Last autopilot run")},
         {"command": "report", "description": tr("Applications report (/report 30 — for 30 days)")},
+        {"command": "stats", "description": tr("Full analytics of sent applications")},
         {"command": "run", "description": tr("Run the autopilot now")},
         {"command": "help", "description": tr("What the bot can do")},
     ])

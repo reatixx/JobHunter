@@ -2,6 +2,9 @@
 from __future__ import annotations
 
 import json
+import logging
+import subprocess
+import time
 from typing import TypeVar
 
 import anthropic
@@ -10,6 +13,7 @@ from pydantic import BaseModel, ValidationError
 from .i18n import tr, ui_language_name
 
 T = TypeVar("T", bound=BaseModel)
+log = logging.getLogger(__name__)
 
 
 class LLMError(Exception):
@@ -30,7 +34,38 @@ def _cap_arrays(node, limit: int = 20):
     return node
 
 
+# Background runs (the autopilot) set this to True: while a game is running, the local model
+# must not occupy the GPU, otherwise the game runs out of VRAM and stutters.
+PAUSE_FOR_GAMES = False
+GAME_PROCESSES = {"deadlock.exe"}
+
+
+def _running_games() -> set[str]:
+    out = subprocess.run(["tasklist", "/fo", "csv", "/nh"], capture_output=True, text=True,
+                         creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0)).stdout
+    names = {line.split('","')[0].strip('"').lower() for line in out.splitlines() if line}
+    return names & GAME_PROCESSES
+
+
+def _wait_for_games(settings: dict) -> None:
+    """Unload the model and wait while a game is running."""
+    games = _running_games()
+    if not games:
+        return
+    log.info("Game running (%s): unloading %s and waiting", ", ".join(games), settings["ollama_model"])
+    try:
+        requests.post(f"{settings['ollama_url'].rstrip('/')}/api/generate",
+                      json={"model": settings["ollama_model"], "keep_alive": 0}, timeout=30)
+    except requests.RequestException:
+        pass
+    while _running_games():
+        time.sleep(60)
+    log.info("Game closed, continuing")
+
+
 def _ollama(settings: dict, system: str, user: str, schema: dict | None) -> str:
+    if PAUSE_FOR_GAMES:
+        _wait_for_games(settings)
     body = {
         "model": settings["ollama_model"],
         "messages": [{"role": "system", "content": system}, {"role": "user", "content": user}],

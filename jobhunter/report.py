@@ -3,6 +3,7 @@
 CLI (run with the project's .venv python):
   python -m jobhunter.report                       — print the report
   python -m jobhunter.report --days 30             — report for another period
+  python -m jobhunter.report stats                 — full analytics: answered, invited, rejected, ignored
   python -m jobhunter.report event <name> <kind> [--at YYYY-MM-DD] [--note …]
         kind: applied | viewed | reply | interview | offer | rejected
         name: part of the company or job title (must match exactly one sent application)
@@ -41,7 +42,7 @@ def track_of(title: str) -> str:
 
 
 def channel_of(job: dict) -> str:
-    return job.get("channel") or job.get("source") or "?"
+    return (job.get("channel") or job.get("source") or "?").strip().lower()
 
 
 def _date(s: str | None) -> datetime | None:
@@ -124,6 +125,100 @@ def build(days: int = 7) -> str:
     return "\n".join(lines)
 
 
+def detailed(job: dict) -> str:
+    """Finer outcome for the analytics: offer > interview > rejected > reply > viewed > silence / waiting."""
+    ev = job["events"]
+    for kind in ("offer", "interview", "rejected", "reply", "viewed"):
+        if kind in ev:
+            return kind
+    return outcome(job)  # silence or waiting
+
+
+def _days(a: str | None, b: str | None) -> int | None:
+    da, db_ = _date(a), _date(b)
+    return (db_ - da).days if da and db_ else None
+
+
+def _pct(n: int, total: int) -> str:
+    return f"{round(100 * n / total)}%" if total else "0%"
+
+
+def build_stats() -> str:
+    """Full funnel of sent applications as Telegram HTML: answered, invited, rejected, ignored, speed, channels."""
+    e = html.escape
+    apps = db.applications()
+    if not apps:
+        return tr("No sent applications yet.")
+    now = datetime.now()
+    n = len(apps)
+    res = Counter(detailed(j) for j in apps)
+    reacted = sum(res[k] for k in ("offer", "interview", "rejected", "reply", "viewed"))
+    no_answer = res["silence"] + res["waiting"]
+    first = min((_date(j["applied_at"]) for j in apps if _date(j["applied_at"])), default=now)
+    last7 = sum((now - (_date(j["applied_at"]) or now)).days < 7 for j in apps)
+    last30 = sum((now - (_date(j["applied_at"]) or now)).days < 30 for j in apps)
+
+    lines = [tr("📈 <b>Applications analytics</b> (since {0})", first.strftime("%d.%m.%Y")), "",
+             tr("📨 Sent: <b>{0}</b> (last 7 days: {1}, last 30 days: {2})", n, last7, last30), "",
+             tr("💬 Companies reacted: <b>{0}</b> ({1})", reacted, _pct(reacted, n)),
+             tr("  🎉 offer: {0}", res["offer"]),
+             tr("  🗣 invited to an interview: {0}", res["interview"]),
+             tr("  ✉️ replied / viewed or downloaded the CV: {0}", res["reply"] + res["viewed"]),
+             tr("  ❌ rejected: {0}", res["rejected"]),
+             tr("🤐 No answer: <b>{0}</b> ({1})", no_answer, _pct(no_answer, n)),
+             tr("  🔇 ignored ({0}+ days of silence): {1}", SILENCE_DAYS, res["silence"]),
+             tr("  ⏳ still waiting (less than {0} days): {1}", SILENCE_DAYS, res["waiting"])]
+
+    # how fast companies answer
+    speed = defaultdict(list)
+    for j in apps:
+        for kind in ("rejected", "viewed", "reply", "interview"):
+            d = _days(j["applied_at"], j["events"].get(kind))
+            if d is not None and d >= 0:
+                speed["positive" if kind != "rejected" else "rejected"].append(d)
+    if speed:
+        lines += ["", tr("<b>How fast they answer</b>")]
+        for key, label in (("rejected", tr("rejection")), ("positive", tr("view / reply / invitation"))):
+            if speed[key]:
+                v = speed[key]
+                lines.append(tr("  {0}: on average after {1} days (from {2} to {3})",
+                                label, round(sum(v) / len(v), 1), min(v), max(v)))
+
+    # channels with the full split
+    by_channel = defaultdict(list)
+    for j in apps:
+        by_channel[channel_of(j)].append(j)
+    lines += ["", tr("<b>By channel</b> (sent → reacted / rejected / ignored)")]
+    for ch, group in sorted(by_channel.items(), key=lambda x: -len(x[1])):
+        c = Counter(detailed(j) for j in group)
+        react = len(group) - c["silence"] - c["waiting"]
+        lines.append(f"  {e(ch)}: {len(group)} → {react} ({_pct(react, len(group))}) / {c['rejected']} / {c['silence']}")
+
+    # weeks
+    weeks = defaultdict(list)
+    for j in apps:
+        d = _date(j["applied_at"])
+        if d:
+            weeks[(d - timedelta(days=d.weekday())).date()].append(j)
+    lines += ["", tr("<b>By week</b> (sent → reacted)")]
+    for wk in sorted(weeks):
+        group = weeks[wk]
+        react = sum(detailed(j) not in ("silence", "waiting") for j in group)
+        lines.append(f"  {wk.strftime('%d.%m')}: {len(group)} → {react}")
+
+    # who is where
+    icons = {"offer": "🎉", "interview": "🗣", "reply": "✉️", "viewed": "👀", "rejected": "❌",
+             "silence": "🔇", "waiting": "⏳"}
+    lines += ["", tr("<b>Every application</b>")]
+    for kind in ("offer", "interview", "reply", "viewed", "rejected", "silence", "waiting"):
+        for j in (j for j in apps if detailed(j) == kind):
+            ago = (now - (_date(j["applied_at"]) or now)).days
+            lines.append(tr("  {0} {1} — {2} ({3} days ago)", icons[kind], company(j), e(j["title"][:50]), ago))
+    if n < 30:
+        lines += ["", tr("<i>Still few applications: the percentages will mean something after ~30.</i>")]
+    return "\n".join(lines)
+
+
 def _plain(text: str) -> str:
     return html.unescape(re.sub(r"<[^>]+>", "", text))
 
@@ -146,6 +241,7 @@ def main(argv: list[str] | None = None) -> int:
     pa.add_argument("--at", required=True)
     pa.add_argument("--url", default="")
     pa.add_argument("--location", default="")
+    sub.add_parser("stats")
     a = p.parse_args(argv)
 
     if a.cmd == "event":
@@ -157,6 +253,8 @@ def main(argv: list[str] | None = None) -> int:
         print(("added" if ok else "already recorded"), a.kind, "→", found[0]["company"], "|", found[0]["title"])
     elif a.cmd == "add":
         print("added", db.add_application(a.company, a.title, a.channel, a.at, a.url, a.location))
+    elif a.cmd == "stats":
+        print(_plain(build_stats()))
     else:
         print(_plain(build(a.days)))
     return 0

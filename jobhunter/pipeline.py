@@ -185,15 +185,19 @@ _BASQUE_OPTIONAL = re.compile(r"valor|balora|deseable|plus|preferib|se tendr[aá
                               r"no (?:es )?(?:imprescindible|obligatori)|opcional|aprender", re.I)
 
 
-def basque_required(text: str) -> str:
-    for m in _BASQUE.finditer(text):
-        # the sentence (or list item) that mentions Basque
+def _language_required(text: str, pattern: re.Pattern) -> str:
+    """First mention of the language whose sentence (or list item) doesn't call it optional."""
+    for m in pattern.finditer(text):
         start = max(text.rfind(c, 0, m.start()) for c in ".\n•;") + 1
         ends = [i for i in (text.find(c, m.end()) for c in ".\n•;") if i != -1]
         sent = text[start:min(ends) if ends else len(text)]
         if not _BASQUE_OPTIONAL.search(sent):
             return m.group(0)
     return ""
+
+
+def basque_required(text: str) -> str:
+    return _language_required(text, _BASQUE)
 
 
 # mandatory Catalan (auto_skip_catalan); same "valorable" logic as Basque
@@ -201,13 +205,17 @@ _CATALAN = re.compile(r"catal[aá]n|catal[aà]|catalan|каталанск\w*", r
 
 
 def catalan_required(text: str) -> str:
-    for m in _CATALAN.finditer(text):
-        start = max(text.rfind(c, 0, m.start()) for c in ".\n•;") + 1
-        ends = [i for i in (text.find(c, m.end()) for c in ".\n•;") if i != -1]
-        sent = text[start:min(ends) if ends else len(text)]
-        if not _BASQUE_OPTIONAL.search(sent):
-            return m.group(0)
-    return ""
+    return _language_required(text, _CATALAN)
+
+
+# mandatory Galician (auto_skip_galician). «Gallego» is also a surname: «Gallego Pérez» (capitalised word
+# after it) and «Sr./Sra. Gallego» are skipped
+_GALICIAN = re.compile(r"(?<!Sr\. )(?<!Sra\. )\b(?:gallego|galego|galician)\b(?!\s+(?-i:[A-ZÁÉÍÓÚ]))|галисийск\w*",
+                       re.I)
+
+
+def galician_required(text: str) -> str:
+    return _language_required(text, _GALICIAN)
 
 
 # Language named in the title is a hard requirement: "Helpdesk (catalán e inglés)", "Soporte con inglés",
@@ -228,6 +236,8 @@ def filter_reason(job: dict, settings: dict) -> str:
         return tr("Basque required («{0}»)", m)
     if settings.get("auto_skip_catalan", True) and (m := catalan_required(text)):
         return tr("Catalan required («{0}»)", m)
+    if settings.get("auto_skip_galician", True) and (m := galician_required(text)):
+        return tr("Galician required («{0}»)", m)
     if settings.get("auto_skip_english_required") and (m := _TITLE_ENGLISH.search(job.get("title") or "")) \
             and not _RUSSIAN.search(job.get("title") or ""):  # "Support with Russian and English" stays
         return tr("English named in the title («{0}»)", m.group(0))
@@ -304,6 +314,65 @@ def step_filter(settings: dict, ids: list[str]) -> int:
     return hidden
 
 
+# Aggregators that put their own name in place of the employer: dedup by title+company can't see repeats.
+_AGGREGATORS = {"jobleads", "talent", "talent com", "jooble", "jobijoba", "jobtoday", "joinrs espana", "domestiko com"}
+_TITLE_STOP = {"a", "o", "de", "del", "al", "y", "e", "el", "la", "los", "las", "en", "con", "para", "por", "h",
+               "m", "f", "x", "as", "os", "puesto", "puestos", "vacante", "vacantes", "oferta"}
+_COMPANY_STOP = {"grupo", "group", "the", "sociedad", "spain", "espana", "iberia", "global", "digital", "solutions"}
+
+
+def _employer_word(company: str) -> str:
+    """The distinctive word of an employer's name («Grupo Sermicro» → «sermicro»), to look for in a text."""
+    return next((w for w in db._norm(company).split() if len(w) >= 4 and w not in _COMPANY_STOP), "")
+
+
+def _title_tokens(title: str) -> set[str]:
+    return {t for t in db._norm(title).split() if t not in _TITLE_STOP and not t.isdigit()}
+
+
+def duplicate_of(job: dict, others: list[dict]) -> dict | None:
+    """For a job posted by an aggregator, finds the same job already in the base under the real employer:
+    the same specific title (4+ meaningful words, ignoring gender endings and filler words), or a very
+    similar title plus the employer's name in the aggregator's text. Short titles like «Técnico de
+    soporte N1» are common to many employers, so they need the name."""
+    if db._norm(job.get("company") or "") not in _AGGREGATORS:
+        return None
+    mine = _title_tokens(job.get("title") or "")
+    if len(mine) < 2:
+        return None
+    text = db._norm(job.get("description") or "")
+    for o in others:
+        theirs = _title_tokens(o.get("title") or "")
+        if not theirs:
+            continue
+        if mine == theirs and len(mine) >= 4:
+            return o
+        overlap = len(mine & theirs) / len(mine | theirs)
+        employer = _employer_word(o.get("company") or "")
+        if overlap >= 0.6 and employer and f" {employer} " in f" {text} ":
+            return o
+    return None
+
+
+def step_dedup(ids: list[str]) -> int:
+    """Hides new aggregator jobs that repeat a job already in the base under the real employer."""
+    fresh = [j for jid in ids if (j := db.get_job(jid)) and j["status"] == "new"]
+    if not fresh:
+        return 0
+    others = [j for j in db.list_jobs() if db._norm(j.get("company") or "") not in _AGGREGATORS]
+    # what was sent or prepared matters most: check those first, so the reason names them
+    rank = {"applied": 0, "ready": 1, "rejected": 2, "viewed": 3}
+    others.sort(key=lambda j: rank.get(j["status"], 9))
+    hidden = 0
+    for job in fresh:
+        if (o := duplicate_of(job, [x for x in others if x["id"] != job["id"]])):
+            why = tr("duplicate: «{0}» — {1} ({2})", o["title"], o["company"], o["status"])
+            db.update_job(job["id"], status="hidden", filtered=why)
+            hidden += 1
+            log.info("Filtered out: %s — %s (%s)", job["title"], job["company"], why)
+    return hidden
+
+
 def step_hide_senior(settings: dict) -> int:
     """Hides senior/management roles among all «new» jobs — both old ones and ones found by manual search.
     Jobs the user restored from the filtered-out list (kv 'kept_ids') are left alone."""
@@ -320,21 +389,61 @@ def step_hide_senior(settings: dict) -> int:
     return hidden
 
 
+_ollama_proc: subprocess.Popen | None = None  # set if this run started Ollama itself
+
+
+def stop_own_ollama() -> None:
+    """Stop Ollama if this run started it: it should not stay in the background."""
+    if _ollama_proc and _ollama_proc.poll() is None:
+        log.info("Stopping Ollama started by this run")
+        subprocess.run(["taskkill", "/PID", str(_ollama_proc.pid), "/T", "/F"], capture_output=True,
+                       creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0))
+
+
 def ensure_ollama(settings: dict) -> bool:
+    global _ollama_proc
     ok, msg = ollama_status(settings)
     if ok:
         return True
     if msg == tr("Ollama is not responding") and shutil.which("ollama"):
         log.info("Ollama is not running — starting it")
-        flags = getattr(subprocess, "DETACHED_PROCESS", 0) | getattr(subprocess, "CREATE_NO_WINDOW", 0)
-        subprocess.Popen(["ollama", "serve"], creationflags=flags,
-                         stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+        _ollama_proc = subprocess.Popen(["ollama", "serve"],
+                                        creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0),
+                                        stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
         for _ in range(30):
             time.sleep(2)
             ok, msg = ollama_status(settings)
             if ok:
                 return True
     log.error("Job scoring skipped: %s", msg)
+    return False
+
+
+_MIN_DESCRIPTION = 80  # shorter = only a title; scoring that is guesswork
+
+
+def _ensure_description(job: dict, settings: dict) -> bool:
+    """A LinkedIn job without a description (rate limit during search) is not scored on its title alone:
+    fetch the text now and rerun the filters on it. If it still can't be fetched, skip the job until
+    the next run. Returns True if the job can be scored."""
+    if len((job.get("description") or "").strip()) >= _MIN_DESCRIPTION or job.get("source") != "linkedin":
+        return True  # other sources: short texts are normal there (Telegram posts), score as before
+    if job.get("external_id"):
+        from .sources.linkedin import LinkedInSource
+        try:
+            desc = LinkedInSource(settings).fetch_description(job["external_id"])
+        except Exception as e:
+            log.info("No description yet, scoring later: %s — %s (%s)", job["title"], job["company"], e)
+            return False
+        if len(desc) >= _MIN_DESCRIPTION:
+            job["description"] = desc
+            db.update_job(job["id"], description=desc)
+            if why := filter_reason(job, settings):
+                db.update_job(job["id"], status="hidden", filtered=why)
+                log.info("Filtered out: %s — %s (%s)", job["title"], job["company"], why)
+                return False
+            return True
+    log.info("No description, scoring later: %s — %s", job["title"], job["company"])
     return False
 
 
@@ -347,6 +456,8 @@ def step_analyze(settings: dict, resume_text: str, profile: dict | None) -> int:
         return 0
     analyst, done = JobAnalyst(settings), 0
     for job in pending:
+        if not _ensure_description(job, settings):
+            continue
         try:
             a = analyst.run(job, profile, facts.source_text(resume_text))
             db.update_job(job["id"], analysis=a, score=a["match_score"])
@@ -461,6 +572,7 @@ def run(skip_search: bool = False, max_prepare: int | None = None) -> dict:
             ids = step_search(settings)
             summary["new"] = len(ids)
             summary["filtered"] = step_filter(settings, ids)
+            summary["filtered"] += step_dedup(ids)
         summary["filtered"] += step_hide_senior(settings)
         summary["analyzed"] = step_analyze(settings, resume_text, profile)
         limit = int(settings["auto_max_prepare"] if max_prepare is None else max_prepare)
@@ -480,6 +592,14 @@ def run(skip_search: bool = False, max_prepare: int | None = None) -> dict:
     return summary
 
 
+def _hours_since_last_run() -> float | None:
+    last = db.kv_get("last_run") or {}
+    try:
+        return (datetime.now() - datetime.fromisoformat(last["finished"])).total_seconds() / 3600
+    except (KeyError, TypeError, ValueError):
+        return None
+
+
 def _acquire_lock() -> bool:
     if LOCK_PATH.exists() and time.time() - LOCK_PATH.stat().st_mtime < 3 * 3600:
         return False
@@ -492,7 +612,7 @@ def install_schedule(times: str) -> None:
     pyw = ROOT / ".venv" / "Scripts" / "pythonw.exe"
     triggers = ", ".join(f"(New-ScheduledTaskTrigger -Daily -At '{t.strip()}')" for t in times.split(",") if t.strip())
     ps = (
-        f"$a = New-ScheduledTaskAction -Execute '{pyw}' -Argument '-m jobhunter.pipeline' -WorkingDirectory '{ROOT}';$t = @({triggers});$s = New-ScheduledTaskSettingsSet -StartWhenAvailable -DontStopIfGoingOnBatteries -AllowStartIfOnBatteries -ExecutionTimeLimit (New-TimeSpan -Hours 3);Register-ScheduledTask -TaskName '{TASK_NAME}' -Action $a -Trigger $t -Settings $s -Description 'JobHunter: job search and application preparation' -Force | Out-Null"
+        f"$a = New-ScheduledTaskAction -Execute '{pyw}' -Argument '-m jobhunter.pipeline --scheduled' -WorkingDirectory '{ROOT}';$t = @({triggers});$s = New-ScheduledTaskSettingsSet -StartWhenAvailable -DontStopIfGoingOnBatteries -AllowStartIfOnBatteries -ExecutionTimeLimit (New-TimeSpan -Hours 3);Register-ScheduledTask -TaskName '{TASK_NAME}' -Action $a -Trigger $t -Settings $s -Description 'JobHunter: job search and application preparation' -Force | Out-Null"
     )
     subprocess.run(["powershell", "-NoProfile", "-Command", ps], check=True)
 
@@ -516,6 +636,8 @@ def main() -> None:
     p.add_argument("--max-prepare", type=int, help="how many applications to prepare (default: from settings)")
     p.add_argument("--install-schedule", action="store_true", help="add a scheduled run")
     p.add_argument("--remove-schedule", action="store_true", help="remove the schedule")
+    p.add_argument("--scheduled", action="store_true",
+                   help="run from the scheduler: skipped if the last run finished less than auto_min_gap_hours ago")
     args = p.parse_args()
 
     if args.install_schedule:
@@ -535,12 +657,20 @@ def main() -> None:
                         datefmt="%Y-%m-%d %H:%M:%S", handlers=handlers)
     for noisy in ("fontTools", "httpx", "anthropic", "urllib3"):
         logging.getLogger(noisy).setLevel(logging.WARNING)
+    if args.scheduled and (gap := _hours_since_last_run()) is not None \
+            and gap < float(load_settings().get("auto_min_gap_hours", 4)):
+        # a missed morning run catches up when the PC wakes; don't repeat it a couple of hours later
+        log.info("Scheduled run skipped: the last run finished %.1f h ago", gap)
+        return
     if not _acquire_lock():
         log.warning("Autopilot is already running — this run is skipped")
         return
+    from . import llm
+    llm.PAUSE_FOR_GAMES = True
     try:
         run(args.skip_search, args.max_prepare)
     finally:
+        stop_own_ollama()
         LOCK_PATH.unlink(missing_ok=True)
 
 
