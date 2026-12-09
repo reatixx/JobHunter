@@ -286,6 +286,8 @@ def to_claude(text: str, reply_to: int | None) -> bool:
         is_reply = bool(reply_to and row and reply_to in json.loads(row["v"]))
         when = datetime.now().strftime("%Y-%m-%d %H:%M")
         mem.save(tr("{0} wrote to Claude in Telegram ({1}{2}): «{3}»", load_settings().get('user_name') or tr('User'), when, tr(', replying to my message') if is_reply else '', text), kind="fact", project="telegram", importance=3)
+        if hasattr(mem, "feed_add"):  # the shared feed of all channels, if this ClaudeMemory has it
+            mem.feed_add("telegram", "vadim", text)
         return True
     except Exception:
         log.exception("to_claude failed")
