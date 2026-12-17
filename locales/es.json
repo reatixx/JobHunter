@@ -418,5 +418,16 @@
   "🤖 In Claude's queue ({0})": "🤖 En la cola de Claude ({0})",
   "🤷 Don't know / skip": "🤷 No lo sé / saltar",
   "🤷 Skipped": "🤷 Saltada",
-  "🧾 Fact base": "🧾 Base de datos personal"
+  "🧾 Fact base": "🧾 Base de datos personal",
+  "🧭 <b>Resume vs. the market</b> ({0} jobs, last {1} days)": "🧭 <b>CV frente al mercado</b> ({0} ofertas, últimos {1} días)",
+  "<b>Asked most often:</b>": "<b>Lo que más se pide:</b>",
+  "<b>You have it, but the resume hides it:</b>": "<b>Lo tienes, pero el CV no lo muestra:</b>",
+  "<b>Worth closing:</b>": "<b>Merece la pena cubrir:</b>",
+  "I've added {0} question(s) below: if you do have it, answer and the resume will show it.": "Abajo hay {0} pregunta(s): si lo tienes, responde y el CV lo mostrará.",
+  "🧭 Not enough analysed jobs for a resume check this week ({0}).": "🧭 Esta semana hay pocas ofertas analizadas para revisar el CV ({0}).",
+  "resume check against the market": "revisión del CV frente al mercado",
+  "🧭 Comparing the resume with this week's jobs, about a minute…": "🧭 Comparando el CV con las ofertas de la semana, un minuto…",
+  "🧭 The resume check failed: {0}": "🧭 La revisión del CV ha fallado: {0}",
+  "Resume vs. this week's jobs: what to show, what to learn": "CV frente a las ofertas de la semana: qué mostrar, qué aprender",
+  "/market — resume vs. this week's jobs (also comes by itself on Sundays)": "/market — CV frente a las ofertas de la semana (los domingos llega solo)"
 }

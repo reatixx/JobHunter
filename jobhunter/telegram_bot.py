@@ -44,7 +44,11 @@ def call(method: str, files: dict | None = None, http_timeout: int = 30, **param
         raise TelegramError(tr("TELEGRAM_BOT_TOKEN is not set"))
     data = {k: (json.dumps(v, ensure_ascii=False) if isinstance(v, (dict, list)) else v)
             for k, v in params.items() if v is not None}
-    r = requests.post(f"https://api.telegram.org/bot{token}/{method}", data=data, files=files, timeout=http_timeout)
+    try:
+        r = requests.post(f"https://api.telegram.org/bot{token}/{method}", data=data, files=files, timeout=http_timeout)
+    except requests.RequestException as ex:
+        # the error text contains the URL with the token: hide it before it reaches any log
+        raise type(ex)(str(ex).replace(token, "<token>")) from None
     body = r.json()
     if not body.get("ok"):
         raise TelegramError(body.get("description", r.text[:200]))
@@ -174,7 +178,8 @@ HELP = (tr("I send the applications prepared by the JobHunter autopilot.\n\n/rea
            "command) is a message for Claude; it will read it in its memory.\nUnder each letter there are "
            "buttons: ✅ Sent (marks the application), 🙈 Skip, ✏️ Edit letter.")
         + "\n\n" + tr("/report — applications report: who answered, which sites work (comes by itself on Sunday evenings)")
-        + "\n" + tr("/stats — full analytics of sent applications: answered, invited, rejected, ignored"))
+        + "\n" + tr("/stats — full analytics of sent applications: answered, invited, rejected, ignored")
+        + "\n" + tr("/market — resume vs. this week's jobs (also comes by itself on Sundays)"))
 
 
 def _run_pipeline() -> None:
@@ -246,6 +251,9 @@ def handle_message(msg: dict) -> None:
     elif cmd == "/stats":
         from .report import build_stats
         send(build_stats())
+    elif cmd == "/market":
+        send(tr("🧭 Comparing the resume with this week's jobs, about a minute…"))
+        threading.Thread(target=market_review, daemon=True).start()
     elif cmd == "/questions":
         if not send_questions(only_new=False):
             send(tr("No open questions 👍"))
@@ -382,6 +390,18 @@ def weekly_report() -> None:
     from .report import build
     send(build(7))
     db.kv_set("report_week", week)
+    threading.Thread(target=market_review, daemon=True).start()
+
+
+def market_review() -> None:
+    """Resume vs. this week's jobs (jobhunter.cv_review); its questions go to the fact base and to the chat."""
+    from .cv_review import run
+    try:
+        send(run(7))
+        send_questions()
+    except Exception as ex:
+        log.exception("Market review failed")
+        send(tr("🧭 The resume check failed: {0}", e(str(ex))))
 
 
 def poll_forever() -> None:
@@ -393,6 +413,7 @@ def poll_forever() -> None:
         {"command": "status", "description": tr("Last autopilot run")},
         {"command": "report", "description": tr("Applications report (/report 30 — for 30 days)")},
         {"command": "stats", "description": tr("Full analytics of sent applications")},
+        {"command": "market", "description": tr("Resume vs. this week's jobs: what to show, what to learn")},
         {"command": "run", "description": tr("Run the autopilot now")},
         {"command": "help", "description": tr("What the bot can do")},
     ])
